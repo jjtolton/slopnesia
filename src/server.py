@@ -9,8 +9,8 @@ from mcp.server import Server
 from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
 
-from .config import Config, create_embedding_provider
-from .database import MemoryDatabase, ConflictError
+from .config import Config, create_embedding_provider, create_database_provider
+from .database_interface import ConflictError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -18,8 +18,8 @@ logger = logging.getLogger(__name__)
 app = Server("slopnesia")
 
 config: Config
-db: MemoryDatabase
-embedding_provider: Any
+db: Any  # DatabaseProvider
+embedding_provider: Any  # EmbeddingProvider
 
 
 @app.list_tools()
@@ -396,18 +396,14 @@ async def main():
     logging.getLogger().setLevel(config.log_level)
 
     logger.info("Starting Slopnesia MCP Server")
-    logger.info(f"Database: {config.db_path}")
+    logger.info(f"Database mode: {config.database_mode}")
+    logger.info(f"Database path: {config.db_path}")
     logger.info(f"Embedding mode: {config.embedding_mode}")
 
     embedding_provider = await create_embedding_provider(config)
+    db = await create_database_provider(config, embedding_provider.dimension)
 
-    db = MemoryDatabase(
-        db_path=config.db_path,
-        embedding_dimension=embedding_provider.dimension
-    )
-    await db.initialize()
-
-    logger.info("Server initialized successfully")
+    logger.info(f"Server initialized successfully (db: {db.name}, embeddings: {embedding_provider.name})")
 
     async with stdio_server() as streams:
         await app.run(

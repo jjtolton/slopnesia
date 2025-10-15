@@ -6,21 +6,14 @@ import asyncio
 from typing import List, Optional, Dict, Any
 from datetime import datetime
 from pathlib import Path
-from collections import deque
 import uuid
+
+from .database_interface import DatabaseProvider, ConflictError
 
 logger = logging.getLogger(__name__)
 
 
-class ConflictError(Exception):
-    """Raised when a write operation conflicts with existing version."""
-    def __init__(self, message: str, current_version: int, current_hash: str):
-        super().__init__(message)
-        self.current_version = current_version
-        self.current_hash = current_hash
-
-
-class MemoryDatabase:
+class SQLiteDatabase:
     """SQLite database for storing memories with optimistic concurrency control."""
 
     def __init__(self, db_path: Path, embedding_dimension: int = 0):
@@ -30,6 +23,11 @@ class MemoryDatabase:
         self._write_queue: asyncio.Queue = asyncio.Queue()
         self._writer_task: Optional[asyncio.Task] = None
         self._write_lock = asyncio.Lock()
+
+    @property
+    def name(self) -> str:
+        """Database backend name."""
+        return "sqlite"
 
     async def initialize(self) -> None:
         """Initialize database and create tables."""
@@ -66,7 +64,7 @@ class MemoryDatabase:
 
         await self._db.execute("""
             CREATE VIRTUAL TABLE IF NOT EXISTS memories_fts
-            USING fts5(id, content, tags, content=memories, content_rowid=id)
+            USING fts5(id UNINDEXED, content, tags)
         """)
 
         await self._db.commit()
@@ -155,9 +153,9 @@ class MemoryDatabase:
         """, (memory_id, content, content_hash, version, tags_json, context_json, embedding_blob, now, now))
 
         await self._db.execute("""
-            INSERT INTO memories_fts (rowid, id, content, tags)
-            VALUES ((SELECT rowid FROM memories WHERE id = ?), ?, ?, ?)
-        """, (memory_id, memory_id, content, tags_json or ""))
+            INSERT INTO memories_fts (id, content, tags)
+            VALUES (?, ?, ?)
+        """, (memory_id, content, tags_json or ""))
 
         await self._db.commit()
 

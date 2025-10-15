@@ -3,8 +3,8 @@
 
 import asyncio
 from pathlib import Path
-from src.database import MemoryDatabase, ConflictError
-from src.config import Config, create_embedding_provider
+from src.database_interface import ConflictError
+from src.config import Config, create_embedding_provider, create_database_provider
 
 async def test_version_control():
     """Test version control and conflict detection."""
@@ -19,11 +19,10 @@ async def test_version_control():
 
     config = Config()
     config.db_path = test_db_path
+    config.database_mode = "sqlite"
 
     embedding_provider = await create_embedding_provider(config)
-
-    db = MemoryDatabase(test_db_path, embedding_provider.dimension)
-    await db.initialize()
+    db = await create_database_provider(config, embedding_provider.dimension)
 
     print("\n1. STORE: Creating initial memory")
     print("-" * 60)

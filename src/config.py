@@ -6,6 +6,7 @@ import logging
 logger = logging.getLogger(__name__)
 
 EmbeddingMode = Literal["auto", "onnx", "openai", "none"]
+DatabaseMode = Literal["sqlite", "memory", "postgresql", "mysql"]
 
 
 class Config(BaseSettings):
@@ -18,15 +19,30 @@ class Config(BaseSettings):
         extra="ignore",
     )
 
+    # Embedding configuration
     embedding_mode: EmbeddingMode = "auto"
-
     onnx_model: str = "all-MiniLM-L6-v2"
     onnx_use_gpu: bool = True
-
     openai_api_key: Optional[str] = None
     openai_model: str = "text-embedding-3-small"
 
+    # Database configuration
+    database_mode: DatabaseMode = "sqlite"
     db_path: Path = Path.home() / ".claude" / "memories.db"
+
+    # PostgreSQL configuration (for future use)
+    postgres_host: str = "localhost"
+    postgres_port: int = 5432
+    postgres_user: str = "postgres"
+    postgres_password: Optional[str] = None
+    postgres_database: str = "slopnesia"
+
+    # MySQL configuration (for future use)
+    mysql_host: str = "localhost"
+    mysql_port: int = 3306
+    mysql_user: str = "root"
+    mysql_password: Optional[str] = None
+    mysql_database: str = "slopnesia"
 
     log_level: str = "INFO"
 
@@ -97,3 +113,45 @@ async def create_embedding_provider(config: Config):
     provider = NoOpEmbedding()
     await provider.initialize()
     return provider
+
+
+async def create_database_provider(config: Config, embedding_dimension: int = 0):
+    """Create database provider based on config.
+
+    Args:
+        config: Configuration object
+        embedding_dimension: Dimension of embedding vectors (if using embeddings)
+
+    Returns:
+        DatabaseProvider instance
+    """
+    from .database import SQLiteDatabase
+    from .database_memory import InMemoryDatabase
+
+    mode = config.database_mode
+
+    if mode == "sqlite":
+        logger.info(f"Using SQLite database: {config.db_path}")
+        db = SQLiteDatabase(
+            db_path=config.db_path,
+            embedding_dimension=embedding_dimension
+        )
+        await db.initialize()
+        return db
+
+    elif mode == "memory":
+        logger.info("Using in-memory database (for testing)")
+        db = InMemoryDatabase(embedding_dimension=embedding_dimension)
+        await db.initialize()
+        return db
+
+    elif mode == "postgresql":
+        # Future: PostgreSQL implementation
+        raise NotImplementedError("PostgreSQL backend not yet implemented")
+
+    elif mode == "mysql":
+        # Future: MySQL implementation
+        raise NotImplementedError("MySQL backend not yet implemented")
+
+    else:
+        raise ValueError(f"Unknown database mode: {mode}")
