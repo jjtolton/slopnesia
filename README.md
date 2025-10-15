@@ -13,20 +13,34 @@ Minimal MCP memory server with optional embeddings - **under 300MB total** (vs 9
 
 ## Installation
 
-### Base Install (Text Search Only)
+### Prerequisites
+
+- Python 3.11 or higher
+- `uv` package manager ([install here](https://github.com/astral-sh/uv))
+
+### 1. Clone the Repository
+
 ```bash
-cd ~/programs/slopnesia
+cd ~/programs  # or wherever you want to install it
+git clone https://github.com/jjtolton/slopnesia
+cd slopnesia
+```
+
+### 2. Choose Your Installation
+
+**Base Install (Text Search Only)**
+```bash
 uv pip install -e .
 ```
 Size: ~10MB
 
-### ONNX Embeddings (Local, GPU-accelerated)
+**ONNX Embeddings (Local, GPU-accelerated)**
 ```bash
 uv pip install -e '.[onnx]'
 ```
 Size: ~300MB total (ONNX Runtime GPU + model)
 
-### OpenAI Embeddings (API-based)
+**OpenAI Embeddings (API-based)**
 ```bash
 uv pip install -e '.[api]'
 ```
@@ -51,6 +65,53 @@ MEMORY_OPENAI_MODEL=text-embedding-3-small
 # Database location
 MEMORY_DB_PATH=~/.claude/memories.db
 ```
+
+## MCP Configuration
+
+To enable Claude to use slopnesia for memory storage, add this MCP server to your configuration:
+
+### For Claude Code CLI
+
+Use the `claude mcp` command to install globally:
+
+```bash
+claude mcp add --scope user simple-memory uv --directory /path/to/slopnesia run python -m src.server
+```
+
+Replace `/path/to/slopnesia` with your actual installation path (e.g., `~/programs/slopnesia`).
+
+Verify the installation:
+```bash
+claude mcp list
+```
+
+### Manual Configuration
+
+Alternatively, edit your `~/.claude/mcp.json`:
+
+```json
+{
+  "mcpServers": {
+    "simple-memory": {
+      "command": "uv",
+      "args": [
+        "--directory",
+        "/path/to/slopnesia",
+        "run",
+        "python",
+        "-m",
+        "src.server"
+      ],
+      "env": {
+        "MEMORY_EMBEDDING_MODE": "auto",
+        "MEMORY_ONNX_USE_GPU": "true"
+      }
+    }
+  }
+}
+```
+
+After adding the configuration, restart Claude Code.
 
 ## MCP Tools
 

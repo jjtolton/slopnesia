@@ -1,8 +1,28 @@
 [project]
 name = "slopnesia"
 version = "0.1.0"
-description = "Minimal MCP memory server with optional embeddings"
+description = "Minimal MCP memory server with optional embeddings - under 300MB total"
+authors = [
+    {name = "James Tolton", email = "james.j.tolton@toltontechnology.ai"}
+]
+readme = "README.md"
+license = {text = "MIT"}
 requires-python = ">=3.11"
+keywords = ["mcp", "memory", "ai", "embeddings", "sqlite", "claude", "model-context-protocol"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Developers",
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+]
+
+[project.urls]
+Homepage = "https://github.com/jjtolton/slopnesia"
+Repository = "https://github.com/jjtolton/slopnesia"
+Issues = "https://github.com/jjtolton/slopnesia/issues"
+
 dependencies = [
     "mcp>=1.0.0",
     "aiosqlite>=0.20.0",

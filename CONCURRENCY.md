@@ -126,7 +126,7 @@ When an agent wants to update a memory:
 Run the test suite:
 
 ```bash
-cd /home/jay/programs/slopnesia
+cd /path/to/slopnesia
 uv run python test_concurrency.py
 ```
 
