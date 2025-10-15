@@ -1,13 +1,13 @@
 #!/bin/bash
-# Restart simple-memory MCP server by finding and killing the process
+# Restart slopnesia MCP server by finding and killing the process
 
-echo "Finding simple-memory server process..."
+echo "Finding slopnesia server process..."
 
 # Find the process more precisely
-PID=$(ps aux | grep -E "uv.*simple-memory-mcp.*server.py" | grep -v grep | awk '{print $2}')
+PID=$(ps aux | grep -E "uv.*slopnesia.*server.py" | grep -v grep | awk '{print $2}')
 
 if [ -z "$PID" ]; then
-    echo "No simple-memory server process found"
+    echo "No slopnesia server process found"
     exit 0
 fi
 

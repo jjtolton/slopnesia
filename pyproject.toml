@@ -1,5 +1,5 @@
 [project]
-name = "simple-memory-mcp"
+name = "slopnesia"
 version = "0.1.0"
 description = "Minimal MCP memory server with optional embeddings"
 requires-python = ">=3.11"

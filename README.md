@@ -1,4 +1,4 @@
-# Simple Memory MCP Server
+# Slopnesia
 
 Minimal MCP memory server with optional embeddings - **under 300MB total** (vs 900MB+ for PyTorch-based alternatives).
 
@@ -13,7 +13,7 @@ Minimal MCP memory server with optional embeddings - **under 300MB total** (vs 9
 
 ### Base Install (Text Search Only)
 ```bash
-cd ~/programs/simple-memory-mcp
+cd ~/programs/slopnesia
 uv pip install -e .
 ```
 Size: ~10MB
@@ -86,7 +86,7 @@ The server exposes these tools to Claude:
 
 ## Comparison
 
-| Feature | simple-memory-mcp | Claude-CursorMemoryMCP |
+| Feature | slopnesia | Claude-CursorMemoryMCP |
 |---------|-------------------|------------------------|
 | Size | 300MB (ONNX) | 900MB+ (PyTorch) |
 | Dependencies | 48 packages | 339 packages |

@@ -15,7 +15,7 @@ from .database import MemoryDatabase
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
-app = Server("simple-memory")
+app = Server("slopnesia")
 
 config: Config
 db: MemoryDatabase
@@ -309,7 +309,7 @@ async def main():
 
     logging.getLogger().setLevel(config.log_level)
 
-    logger.info("Starting Simple Memory MCP Server")
+    logger.info("Starting Slopnesia MCP Server")
     logger.info(f"Database: {config.db_path}")
     logger.info(f"Embedding mode: {config.embedding_mode}")
 
