@@ -923,7 +923,7 @@ wheels = [
 ]
 
 [[package]]
-name = "simple-memory-mcp"
+name = "slopnesia"
 version = "0.1.0"
 source = { editable = "." }
 dependencies = [

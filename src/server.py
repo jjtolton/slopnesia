@@ -10,7 +10,7 @@ from mcp.server.stdio import stdio_server
 from mcp.types import TextContent, Tool
 
 from .config import Config, create_embedding_provider
-from .database import MemoryDatabase
+from .database import MemoryDatabase, ConflictError
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
@@ -116,6 +116,41 @@ async def list_tools() -> List[Tool]:
             }
         ),
         Tool(
+            name="update_memory",
+            description="Update an existing memory with optimistic concurrency control. Requires version and hash from the current memory state.",
+            inputSchema={
+                "type": "object",
+                "properties": {
+                    "id": {
+                        "type": "string",
+                        "description": "Memory ID to update"
+                    },
+                    "content": {
+                        "type": "string",
+                        "description": "New content for the memory"
+                    },
+                    "expected_version": {
+                        "type": "integer",
+                        "description": "Expected current version number (for conflict detection)"
+                    },
+                    "expected_hash": {
+                        "type": "string",
+                        "description": "Expected content hash (optional, for additional verification)"
+                    },
+                    "tags": {
+                        "type": "array",
+                        "items": {"type": "string"},
+                        "description": "Optional updated tags"
+                    },
+                    "context": {
+                        "type": "object",
+                        "description": "Optional updated context metadata"
+                    }
+                },
+                "required": ["id", "content", "expected_version"]
+            }
+        ),
+        Tool(
             name="get_stats",
             description="Get statistics about the memory database",
             inputSchema={
@@ -150,7 +185,7 @@ async def call_tool(name: str, arguments: Dict[str, Any]) -> List[TextContent]:
                 logger.info(f"Generating embedding with {embedding_provider.name}")
                 embedding = await embedding_provider.embed(content)
 
-            memory_id = await db.store(
+            result = await db.store(
                 content=content,
                 tags=tags,
                 context=context,
@@ -159,7 +194,11 @@ async def call_tool(name: str, arguments: Dict[str, Any]) -> List[TextContent]:
 
             return [TextContent(
                 type="text",
-                text=f"✓ Memory stored successfully\n\nID: {memory_id}\nEmbedding: {'Yes' if embedding else 'No (text search only)'}"
+                text=f"✓ Memory stored successfully\n\n"
+                     f"ID: {result['id']}\n"
+                     f"Version: {result['version']}\n"
+                     f"Content Hash: {result['content_hash'][:16]}...\n"
+                     f"Embedding: {'Yes' if embedding else 'No (text search only)'}"
             )]
 
         elif name == "search_memory":
@@ -190,7 +229,7 @@ async def call_tool(name: str, arguments: Dict[str, Any]) -> List[TextContent]:
                 tags_str = f" [{', '.join(memory['tags'])}]" if memory['tags'] else ""
 
                 formatted.append(
-                    f"{i}. {memory['id']}{sim_str}\n"
+                    f"{i}. {memory['id']} (v{memory['version']}){sim_str}\n"
                     f"   {memory['content'][:200]}{'...' if len(memory['content']) > 200 else ''}\n"
                     f"   Created: {memory['created_at']}{tags_str}"
                 )
@@ -214,7 +253,7 @@ async def call_tool(name: str, arguments: Dict[str, Any]) -> List[TextContent]:
             for i, memory in enumerate(results, 1):
                 tags_str = f" [{', '.join(memory['tags'])}]" if memory['tags'] else ""
                 formatted.append(
-                    f"{i}. {memory['id']}\n"
+                    f"{i}. {memory['id']} (v{memory['version']})\n"
                     f"   {memory['content'][:200]}{'...' if len(memory['content']) > 200 else ''}\n"
                     f"   Created: {memory['created_at']}{tags_str}"
                 )
@@ -239,7 +278,12 @@ async def call_tool(name: str, arguments: Dict[str, Any]) -> List[TextContent]:
 
             return [TextContent(
                 type="text",
-                text=f"Memory: {memory['id']}\n\n{memory['content']}{tags_str}{context_str}\n\nCreated: {memory['created_at']}"
+                text=f"Memory: {memory['id']}\n"
+                     f"Version: {memory['version']}\n"
+                     f"Content Hash: {memory['content_hash']}\n\n"
+                     f"{memory['content']}{tags_str}{context_str}\n\n"
+                     f"Created: {memory['created_at']}\n"
+                     f"Updated: {memory['updated_at']}"
             )]
 
         elif name == "delete_memory":
@@ -255,6 +299,48 @@ async def call_tool(name: str, arguments: Dict[str, Any]) -> List[TextContent]:
                 return [TextContent(
                     type="text",
                     text=f"Memory not found: {memory_id}"
+                )]
+
+        elif name == "update_memory":
+            memory_id = arguments["id"]
+            content = arguments["content"]
+            expected_version = arguments["expected_version"]
+            expected_hash = arguments.get("expected_hash")
+            tags = arguments.get("tags")
+            context = arguments.get("context")
+
+            embedding = None
+            if embedding_provider.name != "none":
+                logger.info(f"Generating embedding with {embedding_provider.name}")
+                embedding = await embedding_provider.embed(content)
+
+            try:
+                result = await db.update(
+                    memory_id=memory_id,
+                    content=content,
+                    expected_version=expected_version,
+                    expected_hash=expected_hash,
+                    tags=tags,
+                    context=context,
+                    embedding=embedding
+                )
+
+                return [TextContent(
+                    type="text",
+                    text=f"✓ Memory updated successfully\n\n"
+                         f"ID: {result['id']}\n"
+                         f"Version: {result['version']} (was {expected_version})\n"
+                         f"Content Hash: {result['content_hash'][:16]}...\n"
+                         f"Timestamp: {result['timestamp']}"
+                )]
+            except ConflictError as e:
+                return [TextContent(
+                    type="text",
+                    text=f"⚠ Conflict detected!\n\n"
+                         f"Expected version: {expected_version}\n"
+                         f"Current version: {e.current_version}\n"
+                         f"Current hash: {e.current_hash}\n\n"
+                         f"Use get_memory to retrieve the latest version, merge your changes, and retry."
                 )]
 
         elif name == "get_stats":

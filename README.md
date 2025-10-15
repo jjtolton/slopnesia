@@ -8,6 +8,8 @@ Minimal MCP memory server with optional embeddings - **under 300MB total** (vs 9
 - **Auto-fallback** - tries ONNX/GPU → ONNX/CPU → OpenAI API → text search
 - **SQLite storage** - single file database at `~/.claude/memories.db`
 - **Minimal dependencies** - 28 packages for base, 48 total with ONNX
+- **Multi-agent safe** - CouchDB-style optimistic concurrency control with version vectors
+- **Single-writer queue** - Serialized writes prevent race conditions
 
 ## Installation
 
@@ -54,12 +56,14 @@ MEMORY_DB_PATH=~/.claude/memories.db
 
 The server exposes these tools to Claude:
 
-- `store_memory(content, tags?, context?)` - Store a new memory
+- `store_memory(content, tags?, context?)` - Store a new memory (returns version & hash)
 - `search_memory(query, limit?, threshold?)` - Search using text or semantic similarity
 - `list_recent(limit?)` - Get recent memories
-- `get_memory(id)` - Get specific memory by ID
+- `get_memory(id)` - Get specific memory by ID with version info
+- `update_memory(id, content, expected_version, expected_hash?, tags?, context?)` - Update with conflict detection
 - `delete_memory(id)` - Delete a memory
 - `get_stats()` - Get database statistics
+- `restart_server()` - Gracefully restart the MCP server
 
 ## Architecture
 
@@ -95,10 +99,24 @@ The server exposes these tools to Claude:
 | Embeddings | ONNX, OpenAI, or none | PyTorch local only |
 | Setup | Simple pip install | Docker compose + Python env |
 
+## Multi-Agent Concurrency
+
+Slopnesia supports safe concurrent access from multiple agents. See [CONCURRENCY.md](CONCURRENCY.md) for details on:
+- Version vectors and content hashing
+- Optimistic locking with conflict detection
+- Single-writer queue architecture
+- Conflict resolution workflows
+
+Test the implementation:
+```bash
+uv run python test_concurrency.py
+```
+
 ## Development
 
 See implementation files:
 - `src/embeddings.py` - Embedding interface and implementations
-- `src/database.py` - SQLite storage with FTS5
+- `src/database.py` - SQLite storage with FTS5 + version control
 - `src/config.py` - Configuration and auto-detection
 - `src/server.py` - MCP server implementation
+- `test_concurrency.py` - Test suite for concurrency control
